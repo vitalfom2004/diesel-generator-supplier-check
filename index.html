@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Проверка поставщика ДГУ · Технозион</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142e35;background:#f2f4ee;font:16px/1.53 system-ui,sans-serif}
+main{width:min(1060px,93%);margin:28px auto}a{color:#056254;text-decoration-thickness:1px;text-underline-offset:3px}
+h1{font-size:clamp(31px,5.4vw,60px);letter-spacing:-.05em;line-height:1.04;max-width:780px;margin:18px 0}
+h2{font-size:21px;line-height:1.25;margin:0 0 14px}p{margin:9px 0 14px}small,.top{font:600 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em}
+header{margin-bottom:26px}.top{color:#006452;border-bottom:1px solid #aac0b6;padding:10px 0;display:flex;justify-content:space-between;gap:12px}
+section,aside{border-radius:16px;padding:clamp(16px,2.4vw,28px);background:#fff;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1.65fr 1fr;gap:18px;align-items:start}.address{background:#113a3c;color:white}
+input,textarea,select,button{font:inherit;padding:12px;border:1px solid #96aba7;background:white;color:#113a3c;border-radius:8px;max-width:100%}select{font-size:15px}
+input,textarea{width:100%}button{background:#006452;color:#fff;cursor:pointer;font-weight:650;border:0;margin:6px 6px 0 0}.secondary{background:#e2ede9;color:#113a3c}
+#verdict{margin-top:9px;display:block;font-weight:600;color:#ccf6bc}#verdict[data-warn="1"]{color:#ffdc97}
+label{display:block}article{padding:16px 0;border-top:1px solid #dfe8df}article p{font-size:15px;color:#425b60}article:last-child{padding-bottom:0}
+aside{position:sticky;top:14px;min-width:0}progress{width:100%;accent-color:#007260}#numbers{font-size:23px;font-weight:700}
+textarea{margin-top:8px;min-height:210px;font-size:15px;resize:vertical}footer{margin:22px 0 44px}#printout{display:none}
+@media(max-width:770px){.grid{display:block}aside{position:static}main{margin:10px auto}select{width:100%}.top{font-size:11px}}
+@media print{body{background:white;color:black;font-size:11pt}section,aside{padding:0}header p,.address,button,progress,textarea,footer,.noprint{display:none}.grid{display:block}article{break-inside:avoid;padding:7px 0}article p{margin:2px 0}aside{position:static}#printout{display:block;white-space:pre-wrap}h1{font-size:22pt}select{appearance:none;padding:0;border:0}}
+</style>
+<main><header><div class="top"><span>Технозион / Закупки</span><span>Проверка до заказа</span></div>
+<h1>У кого купить дизельный генератор?</h1>
+<p>Пройдите десять пунктов для одного предложения. Получите список вопросов, которые ещё нужно задать продавцу.</p></header>
+<section class="address"><h2><label for="site">Это сайт нашего отдела продаж?</label></h2>
+<input id="site" type="text" inputmode="url" autocomplete="off" placeholder="Например, tz-krd.ru/100kvt" spellcheck="false">
+<output id="verdict" aria-live="polite"></output>
+<p>Сверяется только адрес сайта со списком отдела «Технозион». Ссылка не открывается. Проверка не подтверждает личность продавца, подлинность счёта или безопасность страницы.</p></section>
+<div class="grid"><div id="list"></div>
+<aside><small>Проверка по документам</small><p id="numbers" role="status"></p><progress id="done" value="0" max="10" aria-label="Подтверждено"></progress>
+<p id="status"></p><label for="letter" class="noprint">Сообщение поставщику</label>
+<textarea id="letter" readonly></textarea><div id="printout"></div>
+<button id="copy">Копировать</button><button id="print" class="secondary">Печать</button><button id="reset" class="secondary">Сбросить</button>
+<p id="note" role="status"></p></aside></div>
+<footer>Официальные адреса нашего отдела продаж · <a href="https://tehnozion.com/contacts?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=dgu_supplier&amp;utm_content=tool_contacts">Реквизиты на tehnozion.com</a> · <a href="https://tz-krd.ru/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=dgu_supplier&amp;utm_content=tool_krd">Запрос на tz-krd.ru</a>
+<p>Работает локально. Отметки исчезнут после перезагрузки. Сохраните результат через печать.</p></footer></main>
+<script id="logic">
+const verified = ['tehnozion.com','tz-krd.ru'];
+function checkSite(raw) {
+  const s = String(raw).trim();
+  if (!s || /[\s\\@%\u0000-\u001f]/u.test(s.split(/[?#]/)[0])) return false;
+  const full = /^https:\/\//i.test(s) ? s : 'https://' + s;
+  if (!/^https:\/\/(tehnozion\.com|tz-krd\.ru)(?:[\/?#]|$)/i.test(full)) return false;
+  try {
+    const u = new URL(full);
+    return u.protocol === 'https:' && !u.username && !u.password && !u.port && verified.includes(u.hostname);
+  } catch { return false; }
+}
+function summary(states) {
+  if(states.length!==items.length||states.some(x=>!['open','ok','conflict'].includes(x))) throw Error('Проверьте отметки');
+  return {confirmed:states.filter(x=>x==='ok').length,
+    conflicts:states.filter(x=>x==='conflict').length,
+    pending:items.flatMap((row,i)=>states[i]==='ok'?[]:[(states[i]==='conflict'?'Устранить расхождение. ':'')+row[2]])};
+}
+const items = [
+  [
+    "Сторона договора",
+    "Кто продавец",
+    "Совпадают ли наименование и ИНН в предложении, договоре и счёте? Если участвует дилер, попросите отдельно указать его роль."
+  ],
+  [
+    "Сторона договора",
+    "Кому перечисляется оплата",
+    "Кто получатель в счёте? Если данные менялись, кто и как подтвердил изменение по известному каналу связи?"
+  ],
+  [
+    "Сторона договора",
+    "Кто принимает претензии",
+    "Куда подавать заявку, кто диагностирует неисправность и оплачивает выезд на объект?"
+  ],
+  [
+    "Оборудование",
+    "Модель и режим мощности",
+    "Какой артикул у станции и где в паспорте указаны основная и резервная мощности в кВт?"
+  ],
+  [
+    "Оборудование",
+    "Состав поставки",
+    "Какие двигатель, альтернатор, контроллер и исполнение входят в цену? Что с автоматическим вводом резерва (АВР)?"
+  ],
+  [
+    "Оборудование",
+    "Статус и осмотр",
+    "Станция на складе или в производстве? Как согласовать осмотр? На каком этапе станет известен заводской номер?"
+  ],
+  [
+    "Оборудование",
+    "Проверка под нагрузкой",
+    "Кто покажет протокол испытаний именно отгружаемой станции и как сверить номер на ней с паспортом?"
+  ],
+  [
+    "Передача",
+    "Итоговая сумма",
+    "Отдельно обозначьте стоимость станции, комплектации, доставки, разгрузки, пусконаладки и условия по НДС."
+  ],
+  [
+    "Передача",
+    "Срок и ответственность",
+    "Когда станция будет готова, когда прибудет, кто принимает её на объекте и как фиксируются замечания?"
+  ],
+  [
+    "Передача",
+    "Документы и обслуживание",
+    "Какие документы и гарантийные условия получит покупатель? Какие сроки и ограничения по наработке действуют для этой поставки?"
+  ]
+];
+</script>
+<script>
+const el=id=>document.getElementById(id);
+function tag(parent,type,text){const obj=document.createElement(type);obj.textContent=text;parent.append(obj);return obj}
+let block;
+const fields=items.map(([group,name,q],i)=>{
+  if(i===0||items[i-1][0]!==group){block=tag(el('list'),'section','');tag(block,'h2',group)}
+  const row=tag(block,'article',''), label=tag(row,'label','');
+  tag(label,'strong',(i+1)+'. '+name);tag(row,'p',q);
+  const sel=tag(row,'select','');sel.id='q'+i;label.htmlFor=sel.id;
+  for(const [v,t] of [['open','Нужно уточнить'],['ok','Есть подтверждение'],['conflict','Есть расхождение']])tag(sel,'option',t).value=v;
+  sel.onchange=update;return sel
+});
+function update(){
+  const s=summary(fields.map(e=>e.value));
+  el('numbers').textContent=s.confirmed+' из '+items.length+' подтверждено';
+  el('done').value=s.confirmed;el('note').textContent='';
+  el('status').textContent=s.conflicts?'Расхождений — '+s.conflicts+'. Запросите исправленные документы.':s.pending.length?'Осталось уточнить пунктов — '+s.pending.length+'.':'Уточнений по списку нет. Окончательное решение остаётся за покупателем.';
+  el('letter').value=s.pending.length?'Здравствуйте! Для сравнения предложений по ДГУ уточните, пожалуйста, следующие вопросы.\n\n'+s.pending.map((q,i)=>(i+1)+'. '+q).join('\n\n'):'Все пункты отмечены как подтверждённые.';
+  el('printout').textContent=el('letter').value;el('copy').disabled=!s.pending.length;
+}
+function address(){let raw=el('site').value.trim(),ok=checkSite(raw);el('verdict').dataset.warn=raw&&!ok?'1':'0';
+ el('verdict').textContent=!raw?'Актуальные адреса — tehnozion.com и tz-krd.ru.':ok?'Домен совпадает со списком отдела продаж.':'Адрес не соответствует списку. Для обращения используйте ссылки внизу страницы.'}
+el('site').oninput=address;el('print').onclick=()=>window.print();
+el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('letter').value);el('note').textContent='Скопировано'}catch{el('letter').select();el('note').textContent='Текст выделен. Выберите «Копировать».'}};
+el('reset').onclick=()=>{if(confirm('Очистить все отметки?')){fields.forEach(f=>f.value='open');el('site').value='';update();address()}};
+update();address();
+</script></html>
