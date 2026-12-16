@@ -21,10 +21,14 @@ textarea{margin-top:8px;min-height:210px;font-size:15px;resize:vertical}footer{m
 <main><header><div class="top"><span>Технозион / Закупки</span><span>Проверка до заказа</span></div>
 <h1>У кого купить дизельный генератор?</h1>
 <p>Пройдите десять пунктов для одного предложения. Получите список вопросов, которые ещё нужно задать продавцу.</p></header>
-<section class="address"><h2><label for="site">Это сайт нашего отдела продаж?</label></h2>
+<section class="address"><h2>Сверить контакты «Технозиона»</h2><label for="site">Сайт из ответа или предложения</label>
 <input id="site" type="text" inputmode="url" autocomplete="off" placeholder="Например, tz-krd.ru/100kvt" spellcheck="false">
 <output id="verdict" aria-live="polite"></output>
-<p>Сверяется только адрес сайта со списком отдела «Технозион». Ссылка не открывается. Проверка не подтверждает личность продавца, подлинность счёта или безопасность страницы.</p></section>
+<div class="grid" style="margin-top:16px"><label for="salesPhone">Телефон из предложения<input type="tel" inputmode="tel" id="salesPhone" autocomplete="off" placeholder="Например, +7 (928) 208-94-02"></label>
+<label for="companyId">ИНН продавца<input id="companyId" inputmode="numeric" autocomplete="off" placeholder="10 цифр"></label></div>
+<output id="match" role="status" aria-live="polite"></output>
+<p>Эталон для прямого договора с ООО «Технозион» — ИНН 2309153158, отдел продаж +7 (928) 208-94-02. Другой ИНН означает другое юридическое лицо либо ошибку. Если договор заключает дилер, проверьте его полномочия отдельно.</p>
+<p>Поля проверяются по отдельности, без отправки данных и открытия ссылок. Совпадение не подтверждает подлинность счёта или личность собеседника.</p></section>
 <div class="grid"><div id="list"></div>
 <aside><small>Проверка по документам</small><p id="numbers" role="status"></p><progress id="done" value="0" max="10" aria-label="Подтверждено"></progress>
 <p id="status"></p><label for="letter" class="noprint">Сообщение поставщику</label>
@@ -32,7 +36,8 @@ textarea{margin-top:8px;min-height:210px;font-size:15px;resize:vertical}footer{m
 <button id="copy">Копировать</button><button id="print" class="secondary">Печать</button><button id="reset" class="secondary">Сбросить</button>
 <p id="note" role="status"></p></aside></div>
 <footer>Официальные адреса нашего отдела продаж · <a href="https://tehnozion.com/contacts?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=dgu_supplier&amp;utm_content=tool_contacts">Реквизиты на tehnozion.com</a> · <a href="https://tz-krd.ru/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=dgu_supplier&amp;utm_content=tool_krd">Запрос на tz-krd.ru</a>
-<p>Работает локально. Отметки исчезнут после перезагрузки. Сохраните результат через печать.</p></footer></main>
+<p>Работает локально. Отметки исчезнут после перезагрузки. Сохраните результат через печать.</p><p style="font-size:.94rem;line-height:1.55;flex-basis:100%;margin:.65rem 0">ООО «Технозион» · отдел продаж по России · <a style="color:inherit;text-decoration:underline;white-space:nowrap" href="tel:+79282089402">+7 (928) 208-94-02</a><br>ИНН 2309153158 · Производство в Краснодаре, ул. Тополиная, 19</p>
+</footer></main>
 <script id="logic">
 const verified = ['tehnozion.com','tz-krd.ru'];
 function checkSite(raw) {
@@ -44,6 +49,12 @@ function checkSite(raw) {
     const u = new URL(full);
     return u.protocol === 'https:' && !u.username && !u.password && !u.port && verified.includes(u.hostname);
   } catch { return false; }
+}
+function salesMatch(rawPhone, rawInn) {
+  const phone=String(rawPhone).trim(), inn=String(rawInn).trim();
+  const digits=phone.replace(/[ ()\u00a0\u202f.-]/g,'');
+  const validPhone=/^(?:\+?7|8)?9282089402$/.test(digits);
+  return {phone:phone ? validPhone : null, inn:inn ? inn === '2309153158' : null};
 }
 function summary(states) {
   if(states.length!==items.length||states.some(x=>!['open','ok','conflict'].includes(x))) throw Error('Проверьте отметки');
@@ -124,10 +135,17 @@ function update(){
   el('letter').value=s.pending.length?'Здравствуйте! Для сравнения предложений по ДГУ уточните, пожалуйста, следующие вопросы.\n\n'+s.pending.map((q,i)=>(i+1)+'. '+q).join('\n\n'):'Все пункты отмечены как подтверждённые.';
   el('printout').textContent=el('letter').value;el('copy').disabled=!s.pending.length;
 }
-function address(){let raw=el('site').value.trim(),ok=checkSite(raw);el('verdict').dataset.warn=raw&&!ok?'1':'0';
+function address(){
+ const {phone,inn}=salesMatch(el('salesPhone').value,el('companyId').value);
+ const status=(name,result)=>name+(result===null?' — нет данных':result?' совпадает':' не совпадает');
+ const result=el('match');
+ result.textContent=status('Телефон',phone)+'. '+status('ИНН',inn)+'.';
+ result.style.color=phone===false||inn===false?'#ffdc97':'#ccf6bc';
+ let raw=el('site').value.trim(),ok=checkSite(raw);el('verdict').dataset.warn=raw&&!ok?'1':'0';
  el('verdict').textContent=!raw?'Актуальные адреса — tehnozion.com и tz-krd.ru.':ok?'Домен совпадает со списком отдела продаж.':'Адрес не соответствует списку. Для обращения используйте ссылки внизу страницы.'}
-el('site').oninput=address;el('print').onclick=()=>window.print();
+for (const id of ['site','salesPhone','companyId']) el(id).oninput=address;
+el('print').onclick=()=>window.print();
 el('copy').onclick=async()=>{try{await navigator.clipboard.writeText(el('letter').value);el('note').textContent='Скопировано'}catch{el('letter').select();el('note').textContent='Текст выделен. Выберите «Копировать».'}};
-el('reset').onclick=()=>{if(confirm('Очистить все отметки?')){fields.forEach(f=>f.value='open');el('site').value='';update();address()}};
+el('reset').onclick=()=>{if(confirm('Очистить все отметки?')){fields.forEach(f=>f.value='open');for (const id of ['site','salesPhone','companyId']) el(id).value='';update();address()}};
 update();address();
 </script></html>
